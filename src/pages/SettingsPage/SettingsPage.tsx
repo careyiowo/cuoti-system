@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { toast } from 'sonner';
-import { Download, Loader2, PlugZap, Save, Upload } from 'lucide-react';
+import { Cloud, Download, Loader2, LogIn, LogOut, PlugZap, RefreshCw, Save, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,24 @@ import {
   importBackupText,
 } from '@/lib/backup';
 import { countAll } from '@/lib/db';
+import {
+  loadCloudConfig,
+  saveCloudConfig,
+  signInWithEmail,
+  signOutCloud,
+  signUpWithEmail,
+  currentUser,
+  type ICloudConfig,
+  type ICloudUser,
+} from '@/lib/cloud';
+import { lastSyncAt, syncNow } from '@/lib/sync';
+
+function fmtTime(at: number): string {
+  if (!at) return '还没同步过';
+  const d = new Date(at);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<IAiSettings>(loadAiSettings);
@@ -22,10 +40,20 @@ export default function SettingsPage() {
   const [counts, setCounts] = useState({ questions: 0, images: 0, sessions: 0 });
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const [cloudCfg, setCloudCfg] = useState<ICloudConfig>(loadCloudConfig);
+  const [cloudUser, setCloudUser] = useState<ICloudUser | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState<'signin' | 'signup' | 'sync' | 'signout' | null>(null);
+  const [syncedAt, setSyncedAt] = useState(lastSyncAt);
+
   useEffect(() => {
     let alive = true;
     countAll().then((value) => {
       if (alive) setCounts(value);
+    });
+    currentUser().then((user) => {
+      if (alive) setCloudUser(user);
     });
     return () => {
       alive = false;
@@ -125,6 +153,83 @@ export default function SettingsPage() {
     }
   };
 
+  const saveCloud = () => {
+    const next = saveCloudConfig({
+      url: cloudCfg.url.trim(),
+      anonKey: cloudCfg.anonKey.trim(),
+    });
+    setCloudCfg(next);
+    toast.success('已保存云端配置');
+  };
+
+  const doSignUp = async () => {
+    if (!email.trim() || !password) {
+      toast.error('邮箱和密码都要填');
+      return;
+    }
+    setAuthBusy('signup');
+    try {
+      const msg = await signUpWithEmail(email.trim(), password);
+      const user = await currentUser();
+      setCloudUser(user);
+      toast.success(msg);
+      if (user) await doSync(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '注册失败');
+    } finally {
+      setAuthBusy(null);
+    }
+  };
+
+  const doSignIn = async () => {
+    if (!email.trim() || !password) {
+      toast.error('邮箱和密码都要填');
+      return;
+    }
+    setAuthBusy('signin');
+    try {
+      await signInWithEmail(email.trim(), password);
+      const user = await currentUser();
+      setCloudUser(user);
+      toast.success('登录成功，正在对账');
+      await doSync(true);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '登录失败');
+    } finally {
+      setAuthBusy(null);
+    }
+  };
+
+  const doSignOut = async () => {
+    setAuthBusy('signout');
+    try {
+      await signOutCloud();
+      setCloudUser(null);
+      setPassword('');
+      toast.success('已退出，本地题库不受影响');
+    } finally {
+      setAuthBusy(null);
+    }
+  };
+
+  const doSync = async (silent = false) => {
+    setAuthBusy('sync');
+    try {
+      const result = await syncNow();
+      setSyncedAt(result.at);
+      refreshCounts();
+      if (!silent) {
+        toast.success(
+          `同步完成：下行 ${result.pulled} 道、上行 ${result.pushed} 道、删除 ${result.removed} 道、补图 ${result.images} 张`,
+        );
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : '同步失败');
+    } finally {
+      setAuthBusy(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <header className="space-y-1.5">
@@ -218,6 +323,110 @@ export default function SettingsPage() {
         </ul>
       </Card>
 
+      <Card className="space-y-4 rounded-sm p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-[13px] text-foreground">云端同步 · 手机和电脑共用一份题库</span>
+          <span className="text-[11px] text-muted-foreground">
+            {cloudUser ? `已登录 ${cloudUser.email}` : '未登录，只在本机保存'}
+          </span>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label className="text-[12px] text-muted-foreground">Project URL</Label>
+            <Input
+              value={cloudCfg.url}
+              onChange={(e) => setCloudCfg((prev) => ({ ...prev, url: e.target.value }))}
+              placeholder="https://xxxx.supabase.co"
+              autoComplete="off"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-[12px] text-muted-foreground">anon public key</Label>
+            <Input
+              type="password"
+              value={cloudCfg.anonKey}
+              onChange={(e) => setCloudCfg((prev) => ({ ...prev, anonKey: e.target.value }))}
+              placeholder="eyJhbGciOi..."
+              autoComplete="off"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={saveCloud}>
+            <Cloud className="size-4" strokeWidth={1.75} />
+            保存云端配置
+          </Button>
+          {cloudUser ? (
+            <>
+              <Button onClick={() => void doSync()} disabled={authBusy !== null}>
+                {authBusy === 'sync' ? (
+                  <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />
+                ) : (
+                  <RefreshCw className="size-4" strokeWidth={1.75} />
+                )}
+                {authBusy === 'sync' ? '同步中' : '立即同步'}
+              </Button>
+              <Button variant="outline" onClick={() => void doSignOut()} disabled={authBusy !== null}>
+                <LogOut className="size-4" strokeWidth={1.75} />
+                退出
+              </Button>
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                上次同步 {fmtTime(syncedAt)}
+              </span>
+            </>
+          ) : null}
+        </div>
+
+        {!cloudUser && (
+          <div className="space-y-3 border-t border-border pt-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-[12px] text-muted-foreground">邮箱</Label>
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="用来登录，不是拿来发广告的"
+                  autoComplete="username"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-[12px] text-muted-foreground">密码（至少 6 位）</Label>
+                <Input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="自己设一个，忘了收不回来"
+                  autoComplete="current-password"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => void doSignIn()} disabled={authBusy !== null}>
+                {authBusy === 'signin' ? (
+                  <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />
+                ) : (
+                  <LogIn className="size-4" strokeWidth={1.75} />
+                )}
+                登录
+              </Button>
+              <Button variant="outline" onClick={() => void doSignUp()} disabled={authBusy !== null}>
+                注册新账号
+              </Button>
+            </div>
+            <p className="text-[11px] leading-5 text-muted-foreground">
+              第一次用点「注册新账号」，Supabase 会往邮箱发一封确认信，点开里面的链接再回来登录。
+            </p>
+          </div>
+        )}
+
+        <p className="text-[12px] leading-6 text-muted-foreground">
+          登录后，题目和图片会存一份在云端。手机拍完电脑打开就有，电脑改完手机也能看到；两边一起改同一道题时，以最后改的那次为准。删除也会同步，不会在另一台设备上复活。断网时照常能做题，联网后再点同步即可。
+        </p>
+      </Card>
+
       <Card className="space-y-3.5 rounded-sm p-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-[13px] text-foreground">数据备份</span>
@@ -272,8 +481,11 @@ export default function SettingsPage() {
       <Card className="rounded-sm p-5">
         <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">数据在哪</div>
         <p className="mt-2 text-[13px] leading-6 text-foreground">
-          题目、答案和图片都存在这台电脑当前浏览器的 IndexedDB 里，不会上传到任何服务器。换电脑、换浏览器、或者清理浏览器数据都会看不到，
-          所以上面那个备份要定期导出一份。需要手机和电脑同步的话，得另配一个后端服务。
+          题目、答案和图片先存在当前浏览器的 IndexedDB 里，断网也能用。上面配好云端并登录后，会再同步一份到你的 Supabase 项目，
+          手机和电脑就能共用同一份题库。没配云端时，换设备、换浏览器、清浏览器数据都会看不到，请定期导出备份。
+        </p>
+        <p className="mt-2 text-[12px] leading-6 text-muted-foreground">
+          Supabase 免费额度是 500MB 数据库加 1GB 文件空间，一道题连图大约 300KB，够放几千道。超出前它只会暂停访问，不会自动扣费。
         </p>
       </Card>
     </div>

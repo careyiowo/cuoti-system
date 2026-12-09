@@ -1,5 +1,7 @@
+import { useEffect } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
+import { autoSync } from '@/lib/sync';
 import BankPage from '@/pages/BankPage/BankPage';
 import UploadPage from '@/pages/UploadPage/UploadPage';
 import QuestionPage from '@/pages/QuestionPage/QuestionPage';
@@ -10,6 +12,11 @@ import SettingsPage from '@/pages/SettingsPage/SettingsPage';
 import NotFoundPage from '@/pages/NotFoundPage/NotFoundPage';
 
 export default function App() {
+  // 开屏在后台补一次数据：没配云端或没登录时内部会直接返回，不打扰
+  useEffect(() => {
+    void autoSync();
+  }, []);
+
   return (
     <Routes>
       <Route element={<Layout />}>

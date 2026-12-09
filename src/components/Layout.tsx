@@ -48,7 +48,7 @@ export const Layout = () => {
       </main>
       <footer className="border-t border-border py-4 sm:py-5">
         <div className="mx-auto max-w-6xl px-3 text-[11px] leading-5 text-muted-foreground sm:px-4">
-          数据保存在当前设备的浏览器里，手机和电脑之间不会自动同步；换设备请在设置页导出备份再导入
+          数据默认存在本机浏览器；在设置页配置云端并登录后，手机和电脑共用同一份题库
         </div>
       </footer>
       <Toaster position="top-center" />

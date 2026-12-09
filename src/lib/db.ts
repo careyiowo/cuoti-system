@@ -7,6 +7,7 @@
  */
 
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { pushImageRecord, pushQuestion, removeQuestionRemote } from '@/lib/cloud';
 import type { IImageRecord, IQuestion, ISession } from '@/lib/types';
 
 interface CuotiSchema extends DBSchema {
@@ -55,6 +56,8 @@ export async function getQuestion(id: string): Promise<IQuestion | undefined> {
 export async function saveQuestion(question: IQuestion): Promise<void> {
   const db = await getDb();
   await db.put('questions', question);
+  // 本地写完顺手推云端。没配云端或没登录时 pushQuestion 自己会返回，不影响本地流程
+  void pushQuestion(question).catch(() => undefined);
 }
 
 export async function deleteQuestion(id: string): Promise<void> {
@@ -68,6 +71,8 @@ export async function deleteQuestion(id: string): Promise<void> {
     }
     await tx.done;
   }
+  // 留墓碑，免得另一台设备下次同步把它推回来
+  void removeQuestionRemote(id).catch(() => undefined);
 }
 
 export async function saveImage(dataUrl: string): Promise<string> {
@@ -75,6 +80,7 @@ export async function saveImage(dataUrl: string): Promise<string> {
   const id = `img-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const record: IImageRecord = { id, dataUrl, createdAt: Date.now() };
   await db.put('images', record);
+  void pushImageRecord(record).catch(() => undefined);
   return id;
 }
 

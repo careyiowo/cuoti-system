@@ -1,0 +1,20 @@
+{
+  "name": "错题本 · 考研错题收集与重做",
+  "short_name": "错题本",
+  "description": "拍下错题自动识别分类，按错题组卷重做，标记掌握情况",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F4EE",
+  "theme_color": "#1F5C4D",
+  "icons": [
+    {
+      "src": "/app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

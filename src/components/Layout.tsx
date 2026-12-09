@@ -43,12 +43,12 @@ export const Layout = () => {
           </nav>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-4 sm:py-8">
         <Outlet />
       </main>
-      <footer className="border-t border-border py-5">
-        <div className="mx-auto max-w-6xl px-4 text-[11px] text-muted-foreground">
-          数据保存在这台电脑的浏览器里，换设备或换浏览器不会同步
+      <footer className="border-t border-border py-4 sm:py-5">
+        <div className="mx-auto max-w-6xl px-3 text-[11px] leading-5 text-muted-foreground sm:px-4">
+          数据保存在当前设备的浏览器里，手机和电脑之间不会自动同步；换设备请在设置页导出备份再导入
         </div>
       </footer>
       <Toaster position="top-center" />

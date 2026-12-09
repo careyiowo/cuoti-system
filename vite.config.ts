@@ -102,9 +102,9 @@ function collectRoutePaths(srcDir: string): string[] {
 export default defineConfig(({ command }) => ({
   plugins: [react(), tailwindcss(), miaodaOutputPlugin(), sparkJsonPlugin()],
   server: {
-    // 默认的 localhost 在 Windows 上会绑到 IPv6 的 ::1，用 127.0.0.1 打开就连不上。
-    // 这里显式绑 IPv4 回环，同时保留 localhost 域名的正常访问。
-    host: '127.0.0.1',
+    // 绑 0.0.0.0 而不是 127.0.0.1：手机连同一个 WiFi 就能用局域网地址打开。
+    // 之前只绑 IPv4 回环，手机连不上；绑 ::1 时连电脑自己都连不上。
+    host: '0.0.0.0',
     port: 27183,
     strictPort: true,
     watch: {

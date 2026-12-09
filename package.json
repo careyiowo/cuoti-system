@@ -10,7 +10,9 @@
     "icons": "node scripts/make-icons.mjs",
     "typecheck": "tsc -p tsconfig.app.json",
     "lint": "concurrently npm:typecheck npm:lint:eslint",
-    "lint:eslint": "eslint src"
+    "lint:eslint": "eslint src",
+    "deploy:pages": "node scripts/deploy-pages.mjs",
+    "shot": "node scripts/shot-mobile.mjs"
   },
   "dependencies": {
     "@formkit/auto-animate": "^0.9.0",

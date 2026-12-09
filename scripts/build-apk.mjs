@@ -9,7 +9,7 @@
  * 内联之后就没有子资源可请求了，白屏这一类问题从根上消失。
  *
  * 用法：node scripts/build-apk.mjs
- * 产物：android/build/cuoti-1.2.apk
+ * 产物：android/build/cuoti-1.3.apk
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -21,8 +21,8 @@ const jdkHome = process.env.JAVA_HOME || 'C:\\Users\\asnll\\AppData\\Local\\Andr
 const buildTools = path.join(sdkRoot, 'build-tools', '34.0.0');
 const androidJar = path.join(sdkRoot, 'platforms', 'android-34', 'android.jar');
 
-const VERSION_CODE = '3';
-const VERSION_NAME = '1.2';
+const VERSION_CODE = '4';
+const VERSION_NAME = '1.3';
 const APK_NAME = `cuoti-${VERSION_NAME}.apk`;
 
 const appDir = path.join(root, 'android', 'app', 'src', 'main');

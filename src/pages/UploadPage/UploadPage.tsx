@@ -1,7 +1,8 @@
 import { useRef, useState, type DragEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Camera, ImagePlus, Info, Loader2, Settings2, Sparkles, Trash2 } from 'lucide-react';
+import { Camera, Crop, ImagePlus, Info, Loader2, Settings2, Sparkles, Trash2 } from 'lucide-react';
+import ImageCropper from '@/components/ImageCropper';
 import QuestionEditor from '@/components/QuestionEditor';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -62,34 +63,92 @@ export default function UploadPage() {
   /** 答案与解析是不是 AI 解出来的，保存时据此打来源标记 */
   const [aiSolved, setAiSolved] = useState(false);
 
+  /** 正在截取的图片（dataUrl），非空时铺满全屏的截取界面 */
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  /** 还没处理完的图片队列，一张截完自动弹下一张 */
+  const [cropQueue, setCropQueue] = useState<string[]>([]);
+  /** 重新截取已有缩略图时记下它的 key，null 表示这是新加的一张 */
+  const [cropTargetKey, setCropTargetKey] = useState<string | null>(null);
+  /** 从微信拖进来的图，截完直接开始识别 */
+  const autoRecognize = useRef(false);
+
   const removeImage = (key: string) => {
     const next = imagesRef.current.filter((item) => item.key !== key);
     imagesRef.current = next;
     setImages(next);
   };
 
-  /** 把图片读进内存并压缩，返回这次新增的条目；单张失败不影响其它 */
-  const addFiles = async (files: File[]): Promise<IImageDraft[]> => {
+  /** 把图片读成 dataUrl；压缩放到截取之后做，先截再压才不浪费清晰度 */
+  const readFiles = async (files: File[]): Promise<string[]> => {
     if (files.length === 0) return [];
     setReading(true);
-    const added: IImageDraft[] = [];
+    const urls: string[] = [];
     let failed = 0;
     for (const file of files) {
       try {
-        const dataUrl = await compressImage(await readAsDataUrl(file));
-        added.push({ key: `img-${seq.current++}`, dataUrl });
+        urls.push(await readAsDataUrl(file));
       } catch {
         failed += 1;
       }
     }
-    if (added.length > 0) {
-      const next = [...imagesRef.current, ...added];
-      imagesRef.current = next;
-      setImages(next);
-    }
     setReading(false);
     if (failed > 0) toast.error(`有 ${failed} 张图片没读出来，换一张试试`);
-    return added;
+    return urls;
+  };
+
+  const openCrop = (urls: string[], auto = false) => {
+    if (urls.length === 0) return;
+    autoRecognize.current = auto;
+    setCropTargetKey(null);
+    setCropSrc(urls[0]);
+    setCropQueue(urls.slice(1));
+  };
+
+  /** 重新截取已经加进来的那张图 */
+  const recropImage = (item: IImageDraft) => {
+    autoRecognize.current = false;
+    setCropTargetKey(item.key);
+    setCropSrc(item.dataUrl);
+    setCropQueue([]);
+  };
+
+  /** 截取界面的三个出口：丢弃这张 / 用整张 / 用截取结果 */
+  const finishCrop = async (kind: 'cancel' | 'original' | 'cropped', dataUrl?: string) => {
+    const source = kind === 'cropped' && dataUrl ? dataUrl : cropSrc;
+    if (kind !== 'cancel' && source) {
+      try {
+        const stored = await compressImage(source);
+        if (cropTargetKey) {
+          const next = imagesRef.current.map((item) =>
+            item.key === cropTargetKey ? { ...item, dataUrl: stored } : item,
+          );
+          imagesRef.current = next;
+          setImages(next);
+        } else {
+          const next = [
+            ...imagesRef.current,
+            { key: `img-${seq.current++}`, dataUrl: stored },
+          ];
+          imagesRef.current = next;
+          setImages(next);
+        }
+      } catch {
+        toast.error('这张图片处理失败了，换一张试试');
+      }
+    }
+
+    const rest = [...cropQueue];
+    setCropTargetKey(null);
+    setCropSrc(rest.length > 0 ? rest[0] : null);
+    setCropQueue(rest.slice(1));
+
+    if (rest.length === 0) {
+      const shouldRecognize = autoRecognize.current && kind !== 'cancel';
+      autoRecognize.current = false;
+      if (shouldRecognize && imagesRef.current.length > 0) {
+        await recognize(imagesRef.current.map((item) => item.dataUrl));
+      }
+    }
   };
 
   const handlePick = async (files: FileList | null) => {
@@ -99,7 +158,7 @@ export default function UploadPage() {
       toast.error('选中的不是图片');
       return;
     }
-    await addFiles(picked);
+    openCrop(await readFiles(picked));
   };
 
   /** 识别指定图片并进入编辑态；只拍到题干时顺手让文本模型解一遍 */
@@ -183,9 +242,7 @@ export default function UploadPage() {
       toast.error('拖进来的不是图片文件');
       return;
     }
-    const added = await addFiles(dropped);
-    if (added.length === 0) return;
-    await recognize(imagesRef.current.map((item) => item.dataUrl));
+    openCrop(await readFiles(dropped), true);
   };
 
   /** 改了题干或对 AI 结果不放心时，重解一遍覆盖答案与解析 */
@@ -322,14 +379,24 @@ export default function UploadPage() {
                   {images.map((item) => (
                     <div key={item.key} className="group relative overflow-hidden rounded-sm border border-border">
                       <Image src={item.dataUrl} alt="待识别的错题图片" className="h-28 w-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => removeImage(item.key)}
-                        className="absolute right-1 top-1 grid size-6 place-items-center rounded-sm bg-foreground/70 text-background opacity-0 transition-opacity group-hover:opacity-100"
-                        aria-label="移除这张图片"
-                      >
-                        <Trash2 className="size-3.5" />
-                      </button>
+                      <div className="absolute right-1 top-1 flex gap-1">
+                        <button
+                          type="button"
+                          onClick={() => recropImage(item)}
+                          className="grid size-6 place-items-center rounded-sm bg-foreground/70 text-background opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+                          aria-label="重新截取这张图片"
+                        >
+                          <Crop className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeImage(item.key)}
+                          className="grid size-6 place-items-center rounded-sm bg-foreground/70 text-background opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
+                          aria-label="移除这张图片"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -386,6 +453,16 @@ export default function UploadPage() {
             </Button>
           </div>
         </>
+      )}
+
+      {cropSrc && (
+        <ImageCropper
+          src={cropSrc}
+          pending={cropQueue.length}
+          onCancel={() => void finishCrop('cancel')}
+          onUseOriginal={() => void finishCrop('original')}
+          onCropped={(dataUrl) => void finishCrop('cropped', dataUrl)}
+        />
       )}
     </div>
   );

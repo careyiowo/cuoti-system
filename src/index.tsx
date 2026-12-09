@@ -17,8 +17,11 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-// 注册离线缓存：只在正式构建里做，开发时开着缓存会看不到改动
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+// 注册离线缓存：只在正式构建里做，开发时开着缓存会看不到改动。
+// 打进 APK 时页面由 WebView 自己从 assets 提供，资源本来就在本地，
+// 再挂一层 service worker 反而会让请求走不通，所以跳过。
+const insideApk = window.location.hostname === 'appassets.androidplatform.net';
+if (import.meta.env.PROD && !insideApk && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     const swUrl = `${import.meta.env.BASE_URL}sw.js`;
     navigator.serviceWorker.register(swUrl).catch(() => {

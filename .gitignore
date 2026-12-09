@@ -1,4 +1,4 @@
-# Dependencies
+﻿# Dependencies
 node_modules/
 */node_modules/
 
@@ -64,5 +64,8 @@ pnpm-lock.yaml
 # Agent files
 .agent/
 
-# 本地手机尺寸截图（scripts/shot-mobile.mjs 生成）
-shot-*.png
+# 鏈湴鎵嬫満灏哄鎴浘锛坰cripts/shot-mobile.mjs 鐢熸垚锛?shot-*.png
+android/build/
+android/app/src/main/assets/
+android/cuoti.jks
+

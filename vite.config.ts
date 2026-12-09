@@ -19,6 +19,12 @@ const pagesBase = pagesBaseRaw
   ? `/${pagesBaseRaw.replace(/^\/+|\/+$/g, '')}/`
   : undefined;
 
+// ── 打进 APK 用的构建 ─────────────────────────────────────────────────
+// BUILD_STATIC=1 时输出普通静态站点（base 为 /），产物会被拷进安卓工程的 assets，
+// 由 WebView 从 https://appassets.androidplatform.net/ 提供，断网也能开。
+const staticBuild = process.env.BUILD_STATIC === '1';
+const plainStatic = Boolean(pagesBase) || staticBuild;
+
 // 产物分层：vite 原生产物（dist/client，中间产物，整理后删除）→ 妙搭托管产物结构：
 //   dist/output/           index.html + public 同源资源 + routes.json（走应用权限校验）
 //   dist/output_resource/  assets JS/CSS（推 CDN，公开）
@@ -111,7 +117,7 @@ export default defineConfig(({ command }) => ({
   plugins: [
     react(),
     tailwindcss(),
-    ...(pagesBase ? [] : [miaodaOutputPlugin()]),
+    ...(plainStatic ? [] : [miaodaOutputPlugin()]),
     sparkJsonPlugin(),
   ],
   server: {
@@ -127,7 +133,10 @@ export default defineConfig(({ command }) => ({
     },
   },
   // 生产构建：JS/CSS 引用带 CDN 前缀（无 CDN 时退回 base path）；dev 恒为 /
-  base: command === 'build' ? pagesBase || cdnPrefix || basePath : '/',
+  base:
+    command === 'build'
+      ? pagesBase || (staticBuild ? '/' : cdnPrefix || basePath)
+      : '/',
   define: {
     // 路由 basename 与资源前缀解耦，单独注入
     'import.meta.env.MIAODA_CLIENT_BASE_PATH': JSON.stringify(pagesBase || basePath),
@@ -138,6 +147,6 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: {
-    outDir: pagesBase ? 'dist' : 'dist/client',
+    outDir: plainStatic ? 'dist' : 'dist/client',
   },
 }));

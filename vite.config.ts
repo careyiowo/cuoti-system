@@ -11,6 +11,14 @@ import tailwindcss from '@tailwindcss/vite';
 const basePath = process.env.MIAODA_CLIENT_BASE_PATH || '/';
 const cdnPrefix = process.env.MIAODA_RESOURCE_CDN_PREFIX;
 
+// ── GitHub Pages 部署 ────────────────────────────────────────────────
+// 仓库名不是 <user>.github.io 时，站点挂在 /<repo>/ 子路径下，
+// 资源和路由都要带这个前缀。设置后跳过妙搭产物整理，输出普通静态站点。
+const pagesBaseRaw = process.env.PAGES_BASE;
+const pagesBase = pagesBaseRaw
+  ? `/${pagesBaseRaw.replace(/^\/+|\/+$/g, '')}/`
+  : undefined;
+
 // 产物分层：vite 原生产物（dist/client，中间产物，整理后删除）→ 妙搭托管产物结构：
 //   dist/output/           index.html + public 同源资源 + routes.json（走应用权限校验）
 //   dist/output_resource/  assets JS/CSS（推 CDN，公开）
@@ -100,7 +108,12 @@ function collectRoutePaths(srcDir: string): string[] {
 }
 
 export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss(), miaodaOutputPlugin(), sparkJsonPlugin()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(pagesBase ? [] : [miaodaOutputPlugin()]),
+    sparkJsonPlugin(),
+  ],
   server: {
     // 绑 0.0.0.0 而不是 127.0.0.1：手机连同一个 WiFi 就能用局域网地址打开。
     // 之前只绑 IPv4 回环，手机连不上；绑 ::1 时连电脑自己都连不上。
@@ -114,10 +127,10 @@ export default defineConfig(({ command }) => ({
     },
   },
   // 生产构建：JS/CSS 引用带 CDN 前缀（无 CDN 时退回 base path）；dev 恒为 /
-  base: command === 'build' ? cdnPrefix || basePath : '/',
+  base: command === 'build' ? pagesBase || cdnPrefix || basePath : '/',
   define: {
     // 路由 basename 与资源前缀解耦，单独注入
-    'import.meta.env.MIAODA_CLIENT_BASE_PATH': JSON.stringify(basePath),
+    'import.meta.env.MIAODA_CLIENT_BASE_PATH': JSON.stringify(pagesBase || basePath),
   },
   resolve: {
     alias: {
@@ -125,6 +138,6 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: {
-    outDir: 'dist/client',
+    outDir: pagesBase ? 'dist' : 'dist/client',
   },
 }));

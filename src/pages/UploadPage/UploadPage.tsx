@@ -290,7 +290,7 @@ export default function UploadPage() {
                     从相册选
                   </Button>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="hidden text-[11px] text-muted-foreground sm:block">
                   也可以把微信聊天窗口里的照片直接拖进这个方框
                 </p>
                 <input

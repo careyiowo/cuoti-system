@@ -61,50 +61,52 @@ export default function BankPage() {
   });
 
   return (
-    <div className="space-y-7">
-      <section className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-5 sm:space-y-7">
+      <section className="space-y-4 sm:flex sm:flex-wrap sm:items-end sm:justify-between sm:space-y-0">
         <div className="space-y-1.5">
-          <h1 className="font-serif text-2xl tracking-tight text-foreground">错题题库</h1>
-          <p className="text-[13px] text-muted-foreground">
+          <h1 className="font-serif text-[22px] tracking-tight text-foreground sm:text-2xl">错题题库</h1>
+          <p className="text-[12px] leading-5 text-muted-foreground sm:text-[13px]">
             拍下来的每一道错题，按科目与章节归位，重做对了才划掉
           </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={() => navigate('/upload')}>
+          <Button className="h-10 flex-1 sm:h-9 sm:flex-none" variant="outline" onClick={() => navigate('/upload')}>
             <CirclePlus className="size-4" strokeWidth={1.75} />
             收集错题
           </Button>
-          <Button onClick={() => navigate('/practice')}>
+          <Button className="h-10 flex-1 sm:h-9 sm:flex-none" onClick={() => navigate('/practice')}>
             <PencilRuler className="size-4" strokeWidth={1.75} />
             开始练习
           </Button>
         </div>
       </section>
 
-      <section className="grid grid-cols-2 divide-y divide-border rounded-sm border border-border bg-card sm:grid-cols-5 sm:divide-y-0 sm:divide-x">
-        <div className="px-4 py-3">
-          <div className="font-serif text-xl tabular-nums">{stats.total}</div>
-          <div className="text-[11px] text-muted-foreground">错题总数</div>
-        </div>
-        {MASTERY_ORDER.map((m) => (
-          <div key={m} className="px-4 py-3">
-            <div className="font-serif text-xl tabular-nums">{stats.counts[m]}</div>
-            <div className="text-[11px] text-muted-foreground">{MASTERY_META[m].label}</div>
+      <section className="grid grid-cols-3 gap-px overflow-hidden rounded-sm border border-border bg-border sm:grid-cols-6">
+        {[
+          { label: '错题总数', value: stats.total },
+          { label: '今日待复习', value: due.length },
+          ...MASTERY_ORDER.map((m) => ({ label: MASTERY_META[m].label, value: stats.counts[m] })),
+        ].map((cell) => (
+          <div key={cell.label} className="bg-card px-3 py-2.5 sm:px-4 sm:py-3">
+            <div className="font-serif text-[19px] tabular-nums sm:text-xl">{cell.value}</div>
+            <div className="text-[10.5px] text-muted-foreground sm:text-[11px]">{cell.label}</div>
           </div>
         ))}
       </section>
 
       {due.length > 0 && (
-        <section className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-primary/40 bg-card px-4 py-3">
+        <section className="space-y-3 rounded-sm border border-primary/40 bg-card px-4 py-3.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:space-y-0">
           <div className="space-y-1">
             <p className="text-[13px] text-foreground">
               今天有 <span className="font-serif text-lg tabular-nums text-primary">{due.length}</span> 道题该重做
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] leading-5 text-muted-foreground">
               做错的题隔一天就回来，连对越多间隔拉得越长：1 → 2 → 4 → 7 → 15 → 30 天
             </p>
           </div>
-          <Button onClick={() => navigate('/practice?mode=due')}>开始今日复习</Button>
+          <Button className="h-10 w-full sm:h-9 sm:w-auto" onClick={() => navigate('/practice?mode=due')}>
+            开始今日复习
+          </Button>
         </section>
       )}
 
@@ -125,58 +127,60 @@ export default function BankPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-[220px] flex-1">
+          <div className="relative w-full sm:min-w-[220px] sm:flex-1 sm:w-auto">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder="搜题干、答案或备注"
-              className="pl-8"
+              className="h-10 pl-8 sm:h-9"
             />
           </div>
-          <Select
-            value={chapter}
-            onValueChange={setChapter}
-            disabled={subject === 'all'}
-          >
-            <SelectTrigger className="w-[190px]">
-              <SelectValue placeholder={subject === 'all' ? '先选科目' : '全部章节'} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部章节</SelectItem>
-              {chapterOptions.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={type} onValueChange={setType}>
-            <SelectTrigger className="w-[130px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部题型</SelectItem>
-              {QUESTION_TYPE_META.map((t) => (
-                <SelectItem key={t.key} value={t.key}>
-                  {t.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={mastery} onValueChange={setMastery}>
-            <SelectTrigger className="w-[130px]">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">全部状态</SelectItem>
-              {MASTERY_ORDER.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {MASTERY_META[m].label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+            <Select
+              value={chapter}
+              onValueChange={setChapter}
+              disabled={subject === 'all'}
+            >
+              <SelectTrigger className="w-full sm:w-[190px]">
+                <SelectValue placeholder={subject === 'all' ? '先选科目' : '全部章节'} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部章节</SelectItem>
+                {chapterOptions.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {c.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={type} onValueChange={setType}>
+              <SelectTrigger className="w-full sm:w-[130px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部题型</SelectItem>
+                {QUESTION_TYPE_META.map((t) => (
+                  <SelectItem key={t.key} value={t.key}>
+                    {t.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={mastery} onValueChange={setMastery}>
+              <SelectTrigger className="col-span-2 w-full sm:col-span-1 sm:w-[130px]">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">全部状态</SelectItem>
+                {MASTERY_ORDER.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {MASTERY_META[m].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </section>
 
@@ -200,9 +204,9 @@ export default function BankPage() {
             const m = masteryOf(q);
             return (
               <Link key={q.id} to={`/question/${q.id}`} className="block">
-                <Card className="rounded-sm transition-colors hover:border-primary/50">
-                  <div className="flex gap-3 p-3.5">
-                    <div className="flex w-11 shrink-0 flex-col items-center gap-1 border-r border-border pr-3">
+                <Card className="rounded-sm transition-colors active:border-primary/60 sm:hover:border-primary/50">
+                  <div className="flex gap-2.5 p-3 sm:gap-3 sm:p-3.5">
+                    <div className="flex w-10 shrink-0 flex-col items-center gap-1 border-r border-border pr-2.5 sm:w-11 sm:pr-3">
                       <span className="font-serif text-base leading-none tabular-nums text-foreground">
                         {String(index + 1).padStart(2, '0')}
                       </span>
@@ -216,7 +220,7 @@ export default function BankPage() {
                         <span>{chapterById(q.chapterId)?.name ?? '未分类章节'}</span>
                         <span>·</span>
                         <span>{typeName(q.type)}</span>
-                        <span className="ml-auto tabular-nums">
+                        <span className="tabular-nums sm:ml-auto">
                           重做 {q.attempts} 次 · 对 {q.correct} 错 {q.wrong}
                         </span>
                       </div>
@@ -247,7 +251,7 @@ function FilterChip({ active, onClick, children }: FilterChipProps) {
       type="button"
       onClick={onClick}
       className={cn(
-        'rounded-sm border px-2.5 py-1 text-[12px] transition-colors',
+        'rounded-sm border px-3 py-1.5 text-[12px] transition-colors active:bg-muted sm:px-2.5 sm:py-1',
         active
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground',

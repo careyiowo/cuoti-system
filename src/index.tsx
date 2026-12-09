@@ -16,3 +16,13 @@ createRoot(document.getElementById('root')!).render(
     </BrowserRouter>
   </StrictMode>,
 );
+
+// 注册离线缓存：只在正式构建里做，开发时开着缓存会看不到改动
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    const swUrl = `${import.meta.env.BASE_URL}sw.js`;
+    navigator.serviceWorker.register(swUrl).catch(() => {
+      // 拿不到 HTTPS 或浏览器不支持时静默失败，不影响正常使用
+    });
+  });
+}

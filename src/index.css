@@ -2,3 +2,31 @@
 @import "tw-animate-css";
 @import "./tailwind-theme.css";
 @import "./typography.css";
+
+/**
+ * 手机端的一层基础修正。桌面端不受影响。
+ */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    /* 点按不闪一层灰蓝色，更像原生应用 */
+    -webkit-tap-highlight-color: transparent;
+    /* 顶部下拉不把整页拖出白边 */
+    overscroll-behavior-y: none;
+  }
+
+  @media (max-width: 639px) {
+    /**
+     * iOS Safari 在输入框字号小于 16px 时，一聚焦就自动放大整个页面，
+     * 而且退不回去。手机上统一给到 16px 就彻底不触发。
+     */
+    input:not([type='checkbox']):not([type='radio']),
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+}

@@ -270,7 +270,7 @@ export default function SettingsPage() {
             <Input
               value={settings.model}
               onChange={(e) => patch({ model: e.target.value })}
-              placeholder="qwen3.7-plus"
+              placeholder="qwen3-vl-plus"
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
@@ -306,7 +306,7 @@ export default function SettingsPage() {
         <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">怎么填</div>
         <ul className="mt-2 space-y-1.5 text-[13px] leading-6 text-foreground">
           <li>
-            默认模型 qwen3.7-plus：原生视觉模型，能直接看图，百炼免费额度里给了 100 万 tokens，够识别 150 道左右。
+            默认模型 qwen3-vl-plus：原生视觉模型，能直接看图，百炼免费额度里给了 100 万 tokens，够识别 150 道左右。
           </li>
           <li>
             免费额度用完后，把模型名换成 qwen3.8-flash：输入 0.8 元、输出 2.7 元每百万 tokens，每题不到一分钱，响应也更快。
@@ -316,7 +316,7 @@ export default function SettingsPage() {
           </li>
           <li>必须选能看图的模型。qwen-mt-lite（翻译）、gui-plus（界面操作）这类认不出题目，即使有免费额度也用不上。</li>
           <li>
-            解题模型默认 deepseek-v4.1-flash：不拍答案页时，用它把答案和解析解出来。它不需要看图，但同样有 100 万免费 tokens。
+            解题模型默认 qwen4-max：不拍答案页时，用它把答案和解析解出来。它不需要看图，但同样有 100 万免费 tokens。
           </li>
           <li>百炼和火山方舟允许浏览器直连；智谱的接口不放行跨域，直连会被拦，要用它得另配后端中转。</li>
           <li>Key 只写在当前浏览器的本地存储里，不会上传到任何地方，但不要在公用电脑上填。</li>

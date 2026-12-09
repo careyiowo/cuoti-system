@@ -111,15 +111,15 @@ export default function PracticeSetupPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <header className="space-y-1.5">
-        <h1 className="font-serif text-2xl tracking-tight text-foreground">开始练习</h1>
-        <p className="text-[13px] text-muted-foreground">
+        <h1 className="font-serif text-[22px] tracking-tight text-foreground sm:text-2xl">开始练习</h1>
+        <p className="text-[12px] leading-5 text-muted-foreground sm:text-[13px]">
           从题库里挑一批题组卷，交卷后选择填空自动判分，大题对照解析自评
         </p>
       </header>
 
-      <Card className="space-y-5 rounded-sm p-5">
+      <Card className="space-y-5 rounded-sm p-4 sm:p-5">
         <Section label="选题方式" hint={ORDER_META[order].hint}>
           {ORDER_KEYS.map((key) => (
             <Chip key={key} active={order === key} onClick={() => setOrder(key)}>
@@ -140,16 +140,22 @@ export default function PracticeSetupPage() {
           ))}
         </Section>
 
-        <Section label="章节" hint="不选就是全部章节">
-          {chapterPool.map((c) => (
-            <Chip
-              key={c.id}
-              active={chapters.includes(c.id)}
-              onClick={() => setChapters((prev) => toggleValue(prev, c.id))}
-            >
-              {c.name}
-            </Chip>
-          ))}
+        <Section label="章节" hint={subjects.length === 0 ? '先选科目，再按章节挑' : '不选就是全部章节'}>
+          {subjects.length === 0 ? (
+            <p className="text-[11.5px] leading-5 text-muted-foreground">
+              数学二、英语二、政治、408 加起来有二十多个章节，先在上面选一个科目，这里才会列出对应章节
+            </p>
+          ) : (
+            chapterPool.map((c) => (
+              <Chip
+                key={c.id}
+                active={chapters.includes(c.id)}
+                onClick={() => setChapters((prev) => toggleValue(prev, c.id))}
+              >
+                {c.name}
+              </Chip>
+            ))
+          )}
         </Section>
 
         <Section label="题型" hint="不选就是全部题型">
@@ -219,15 +225,20 @@ export default function PracticeSetupPage() {
         </div>
       </Card>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-muted-foreground">
+      <div className="sticky bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-20 -mx-3 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-3 py-2.5 backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:backdrop-blur-none">
+        <p className="text-[12px] text-muted-foreground sm:text-[13px]">
           符合条件 <span className="font-serif text-lg tabular-nums text-foreground">{pool.length}</span> 道，本次抽
           <span className="mx-1 font-serif text-lg tabular-nums text-foreground">
             {Math.min(count || 0, pool.length)}
           </span>
           道
         </p>
-        <Button onClick={start} disabled={pool.length === 0 || starting} size="lg">
+        <Button
+          className="h-10 w-full sm:h-9 sm:w-auto"
+          onClick={start}
+          disabled={pool.length === 0 || starting}
+          size="lg"
+        >
           生成答题卡
           <ArrowRight className="size-4" strokeWidth={1.75} />
         </Button>
@@ -257,9 +268,9 @@ interface SectionProps {
 function Section({ label, hint, children }: SectionProps) {
   return (
     <div className="space-y-2">
-      <div className="flex items-baseline gap-2">
-        <span className="text-[13px] text-foreground">{label}</span>
-        {hint && <span className="text-[11px] text-muted-foreground">{hint}</span>}
+      <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-2">
+        <span className="shrink-0 text-[13px] text-foreground">{label}</span>
+        {hint && <span className="text-[11px] leading-5 text-muted-foreground">{hint}</span>}
       </div>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>
@@ -278,7 +289,7 @@ function Chip({ active, onClick, children }: ChipProps) {
       type="button"
       onClick={onClick}
       className={cn(
-        'rounded-sm border px-2.5 py-1 text-[12px] transition-colors',
+        'rounded-sm border px-3 py-1.5 text-[12px] transition-colors active:bg-muted sm:px-2.5 sm:py-1',
         active
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-card text-muted-foreground hover:border-primary/50 hover:text-foreground',

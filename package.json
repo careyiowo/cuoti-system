@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:pages": "node scripts/build-pages.mjs",
+    "icons": "node scripts/make-icons.mjs",
     "typecheck": "tsc -p tsconfig.app.json",
     "lint": "concurrently npm:typecheck npm:lint:eslint",
     "lint:eslint": "eslint src"
@@ -85,6 +87,8 @@
     "eslint-plugin-react-hooks": "^7",
     "eslint-plugin-react-refresh": "^0.5",
     "globals": "^17",
+    "puppeteer-core": "^26.0.0",
+    "sharp": "^0.35.6",
     "typescript": "~5.9",
     "typescript-eslint": "^8",
     "vite": "^8"

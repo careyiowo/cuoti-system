@@ -4,15 +4,19 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ContentValues;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.util.TypedValue;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.ConsoleMessage;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -20,7 +24,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -34,12 +41,17 @@ import java.io.InputStream;
 public class MainActivity extends Activity {
 
     private static final String HOST = "appassets.androidplatform.net";
-    private static final String START_URL = "https://" + HOST + "/index.html";
+    /** 注意必须是根路径：前端用 BrowserRouter，路径带 index.html 会落到 404 页。 */
+    private static final String START_URL = "https://" + HOST + "/";
     private static final int REQ_FILE = 1001;
 
     private WebView web;
     private ValueCallback<Uri[]> fileCallback;
     private Uri cameraOutput;
+
+    private ScrollView diagBox;
+    private TextView diagText;
+    private final StringBuilder diagBuf = new StringBuilder();
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -67,6 +79,21 @@ public class MainActivity extends Activity {
                 new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 6);
         root.addView(bar, barParams);
 
+        // 出问题时把原因直接显示在屏幕上，省得白屏还猜不到哪儿错了
+        diagText = new TextView(this);
+        diagText.setTextColor(Color.WHITE);
+        diagText.setBackgroundColor(Color.parseColor("#AE3E2D"));
+        diagText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        diagText.setPadding(24, 24, 24, 24);
+        diagText.setTextIsSelectable(true);
+        diagBox = new ScrollView(this);
+        diagBox.addView(diagText);
+        diagBox.setVisibility(View.GONE);
+        FrameLayout.LayoutParams diagParams =
+                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 420);
+        diagParams.topMargin = 6;
+        root.addView(diagBox, diagParams);
+
         setContentView(root);
 
         WebSettings settings = web.getSettings();
@@ -79,7 +106,6 @@ public class MainActivity extends Activity {
         settings.setBuiltInZoomControls(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        // 首页就是本地文件，不要让 WebView 以为这是普通网页去跳浏览器
         settings.setAllowFileAccess(false);
 
         web.setWebViewClient(new WebViewClient() {
@@ -100,14 +126,51 @@ public class MainActivity extends Activity {
                     InputStream stream = getAssets().open(path);
                     return new WebResourceResponse(mimeOf(path), charsetOf(path), stream);
                 } catch (IOException missing) {
+                    // 带扩展名的请求找不到就是真的缺资源，别偷偷回退成 html，
+                    // 否则浏览器会拿一段 html 当脚本用，报错极其难查。
+                    int slash = path.lastIndexOf('/');
+                    String name = slash >= 0 ? path.substring(slash + 1) : path;
+                    if (name.contains(".")) {
+                        return notFound();
+                    }
                     // 前端是单页应用，刷新 /practice 这类深链接时回退到 index.html
                     try {
                         return new WebResourceResponse(
                                 "text/html", "utf-8", getAssets().open("index.html"));
                     } catch (IOException fatal) {
-                        return null;
+                        return notFound();
                     }
                 }
+            }
+
+            @Override
+            public void onReceivedError(
+                    WebView view, WebResourceRequest request, WebResourceError error) {
+                if (request.isForMainFrame()) {
+                    showDiag("主页面加载失败：" + error.getDescription()
+                            + "\n地址：" + request.getUrl());
+                }
+            }
+
+            @Override
+            public void onReceivedHttpError(
+                    WebView view, WebResourceRequest request, WebResourceResponse response) {
+                if (request.isForMainFrame()) {
+                    showDiag("主页面返回 " + response.getStatusCode()
+                            + "\n地址：" + request.getUrl());
+                }
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                diagBuf.setLength(0);
+                diagBox.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                // 页面“加载完成”但 React 没挂上去时，白屏是看不出来的，这里兜一下
+                view.postDelayed(MainActivity.this::checkRendered, 1500);
             }
 
             @Override
@@ -130,6 +193,15 @@ public class MainActivity extends Activity {
             public void onProgressChanged(WebView view, int progress) {
                 bar.setProgress(progress);
                 bar.setVisibility(progress >= 100 ? View.GONE : View.VISIBLE);
+            }
+
+            @Override
+            public boolean onConsoleMessage(ConsoleMessage msg) {
+                if (msg.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    showDiag("[JS] " + msg.message()
+                            + "\n" + msg.sourceId() + ":" + msg.lineNumber());
+                }
+                return true;
             }
 
             @Override
@@ -163,6 +235,41 @@ public class MainActivity extends Activity {
         });
 
         web.loadUrl(START_URL);
+    }
+
+    /** React 挂载后 #root 里一定有内容，长时间为空说明渲染失败了。 */
+    private void checkRendered() {
+        if (isFinishing() || web == null) {
+            return;
+        }
+        web.evaluateJavascript(
+                "(function(){var r=document.getElementById('root');"
+                        + "return r?r.childElementCount:-1;})()",
+                value -> {
+                    String v = value == null ? "" : value.replace("\"", "").trim();
+                    if ("0".equals(v) || "-1".equals(v)) {
+                        showDiag("页面没有渲染出任何内容（root 为空）\n地址：" + web.getUrl()
+                                + (diagBuf.length() > 0 ? "" : "\n没有捕获到脚本错误"));
+                    }
+                });
+    }
+
+    private void showDiag(String message) {
+        runOnUiThread(() -> {
+            if (diagBuf.length() > 2000) {
+                diagBuf.setLength(0);
+            }
+            diagBuf.append("\n").append(message);
+            diagText.setText(diagBuf.toString().trim());
+            diagBox.setVisibility(View.VISIBLE);
+            diagBox.fullScroll(View.FOCUS_DOWN);
+        });
+    }
+
+    private static WebResourceResponse notFound() {
+        byte[] body = "404".getBytes();
+        return new WebResourceResponse(
+                "text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(body));
     }
 
     private Intent buildCaptureIntent() {

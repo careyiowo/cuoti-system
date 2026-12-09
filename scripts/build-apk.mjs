@@ -5,7 +5,7 @@
  * 好处是不用下载几百兆的构建框架，也不需要管理员权限。
  *
  * 用法：node scripts/build-apk.mjs
- * 产物：android/build/cuoti-1.0.apk
+ * 产物：android/build/cuoti-1.1.apk
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -119,7 +119,8 @@ await run(path.join(jdkHome, 'bin', 'javac.exe'), [
   '-source', '8',
   '-target', '8',
   '-nowarn',
-  '-bootclasspath', androidJar,
+  // 不能用 -bootclasspath：那样 javac 找不到 LambdaMetafactory，lambda 一律编译失败。
+  // 改成普通 classpath 提供 android.jar，lambda 交给 d8 反糖化。
   '-classpath', androidJar,
   '-encoding', 'UTF-8',
   '-d', classesDir,
@@ -160,7 +161,7 @@ try {
     '-dname', 'CN=Cuoti,OU=Personal,O=Cuoti,L=Hengyang,ST=Hunan,C=CN',
   ]);
 }
-const finalApk = path.join(outDir, 'cuoti-1.0.apk');
+const finalApk = path.join(outDir, 'cuoti-1.1.apk');
 await run(path.join(buildTools, 'apksigner.bat'), [
   'sign',
   '--ks', keystore,

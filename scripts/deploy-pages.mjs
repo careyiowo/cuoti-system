@@ -16,8 +16,20 @@ const dist = path.join(root, 'dist');
 
 function run(cmd, args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
-    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`${cmd} ${args.join(' ')} 失败`))));
+    // Windows 下 shell:true 会把带空格的参数直接拆词，这里先把含空格/引号的参数包起来
+    const quote = (arg) => {
+      const a = String(arg);
+      if (!/[\s"']/.test(a)) return a;
+      return `"${a.replace(/[\\"]/g, '\\$&')}"`;
+    };
+    const child = spawn(cmd, args.map(quote), {
+      cwd,
+      stdio: 'inherit',
+      shell: process.platform === 'win32',
+    });
+    child.on('exit', (code) =>
+      code === 0 ? resolve() : reject(new Error(`${cmd} ${args.join(' ')} 失败`)),
+    );
   });
 }
 
@@ -31,7 +43,11 @@ try {
 await run('git', ['init', '-q'], dist);
 await run('git', ['checkout', '-q', '-B', 'gh-pages'], dist);
 await run('git', ['add', '-A'], dist);
-await run('git', ['-c', 'user.name=careyiwo', '-c', 'user.email=181227196+careyiowo@users.noreply.github.com', 'commit', '-q', '-m', `deploy ${new Date().toISOString()}`], dist);
+await run(
+  'git',
+  ['-c', 'user.name=careyiwo', '-c', 'user.email=181227196+careyiowo@users.noreply.github.com', 'commit', '-q', '-m', `deploy ${new Date().toISOString()}`],
+  dist,
+);
 await run('git', ['push', '-f', REMOTE, 'gh-pages:gh-pages'], dist);
 
 console.log('\n已推送 gh-pages 分支');

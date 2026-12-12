@@ -91,12 +91,81 @@ function buildSolvePrompt(input: ISolveInput): string {
 ${input.stem}${optionText ? `\n\n选项：\n${optionText}` : ''}`;
 }
 
+/**
+ * 模型常在 JSON 字符串里直接写 LaTeX 命令（\frac、\lim、\nabla、\sqrt…），
+ * 本该转义成 \\frac，但它漏了。JSON.parse 遇到 \l、\s、\p 这类非法转义直接报错，
+ * 整道题就识别失败。这里按 JSON 字符串状态逐字符扫描，把非法的反斜杠补成双反斜杠。
+ *
+ * \b \f \n \r \t 既是合法 JSON 转义、又可能是 LaTeX 命令首字母（\big、\text、\nabla），
+ * 后面再跟一个字母就按命令处理，单独出现才保留为转义。
+ */
+function repairJsonEscapes(raw: string): string {
+  let out = '';
+  let inString = false;
+  let i = 0;
+
+  const isHex = (ch: string) => /[0-9a-fA-F]/.test(ch);
+
+  while (i < raw.length) {
+    const ch = raw[i];
+
+    if (!inString) {
+      if (ch === '"') inString = true;
+      out += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '\\') {
+      const next = raw[i + 1];
+      const next2 = raw[i + 2];
+      if (next === undefined) {
+        out += '\\\\';
+        i += 1;
+        continue;
+      }
+      const keepPlain = next === '"' || next === '\\' || next === '/';
+      const keepUnicode = next === 'u' && isHex(next2 ?? '') && isHex(raw[i + 3] ?? '') && isHex(raw[i + 4] ?? '') && isHex(raw[i + 5] ?? '');
+      const keepC =
+        (next === 'b' || next === 'f' || next === 'n' || next === 'r' || next === 't') &&
+        !(next2 && /[A-Za-z]/.test(next2));
+
+      if (keepPlain || keepUnicode || keepC) {
+        const length = keepUnicode ? 6 : 2;
+        out += raw.slice(i, i + length);
+        i += length;
+      } else {
+        // 非法转义：把这个反斜杠转义掉，后面的 LaTeX 命令原样保留
+        out += '\\\\';
+        i += 1;
+      }
+      continue;
+    }
+
+    if (ch === '"') inString = false;
+    out += ch;
+    i += 1;
+  }
+
+  return out;
+}
+
 function extractJson(text: string): unknown {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start === -1 || end === -1 || end <= start) throw new Error('模型没有返回 JSON');
   const raw = text.slice(start, end + 1);
-  return JSON.parse(raw) as unknown;
+
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    // 原样解析失败（多半是 LaTeX 反斜杠漏转义），修复后再试一次
+    try {
+      return JSON.parse(repairJsonEscapes(raw)) as unknown;
+    } catch (error) {
+      throw new Error(`模型返回的题目格式不规范，已尝试修复仍失败：${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
 }
 
 function asString(value: unknown, fallback = ''): string {
